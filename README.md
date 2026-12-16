@@ -1,11 +1,9 @@
 ﻿# Tello Mission Control Hub
 
-Servidor *broker* en Kotlin per coordinar l'accés concurrente d'usuaris a un dron DJI Tello
+Servidor *broker* en Kotlin per coordinar l'accés concurrent d'usuaris a un dron DJI Tello
 (real o simulat per UDP). Projecte del mòdul **0490 - Programació de serveis i processos** (DAM2).
 
-> La meva part en aquesta entrega: detecció del dron / simulador (RA1) + aquest document
-> (diagrama d'arquitectura, manual d'instal·lació i proves, i llista de dependències).
-> Protocol, concurrència i seguretat: vegeu la documentació i els PRs de l'equip.
+El [document tècnic](docs/document-tecnic.md) explica els protocols, la concurrència i la seguretat.
 
 ## Arquitectura
 
@@ -30,36 +28,49 @@ El diagrama detallat és a [`docs/arquitectura.md`](docs/arquitectura.md). Resum
 
 ## Requisits
 
-- **JDK 17+** (provat amb JDK 21). Cal que `java` i `keytool` estiguin al PATH (o `JAVA_HOME` definit).
+- **JDK 17+** (provat amb JDK 25).
 - **Maven 3.8+**.
 - No cal dron físic: si no es detecta a `192.168.10.1:8889`, s'arrenca el simulador automàticament.
 
 ## Instal·lació i execució
 
-### 1. Compilar
+### 0. Instal·lar Java i Maven
+
+| Sistema | Instal·lació |
+|---|---|
+| Linux (Debian/Ubuntu) | `sudo apt install openjdk-21-jdk maven` |
+| macOS | `brew install openjdk maven` (amb [Homebrew](https://brew.sh)) |
+| Windows | Instal·lar un JDK i descomprimir Maven des de [maven.apache.org](https://maven.apache.org/download.cgi) |
+
+Comprova-ho amb `java -version` i `mvn -version`.
+
+Les ordres d'aquest document són **les mateixes a Linux, macOS i Windows**. S'executen des de l'arrel del projecte, a la terminal (bash o zsh) o a PowerShell.
+
+> **Les cometes dels paràmetres `-D...` són necessàries a PowerShell**: sense, talla el
+> paràmetre pels punts i Maven no troba la classe. A bash i zsh no molesten.
+>
+> **Si `mvn` no és al PATH** (habitual a Windows si només s'ha descomprimit), escriu la ruta
+> completa en lloc de `mvn`, per exemple `C:\eines\apache-maven-3.9.16\bin\mvn.cmd`.
+
+### 1. Compilar i passar les proves
 
 ```bash
-mvn clean package -DskipTests
+mvn clean test
 ```
-
-(Amb proves: `mvn clean test`.)
 
 ### 2. Arrencar el servidor
 
 ```bash
-mvn -q -DskipTests exec:java -Dexec.mainClass=server.ServerAppKt
+mvn -q compile exec:java "-Dexec.mainClass=server.ServerAppKt"
 ```
 
-O, després de compilar:
-
-```bash
-java -cp target/classes;target/dependency/* server.ServerAppKt
-```
+`exec:java` no compila per si sol: per això l'ordre inclou `compile`.
 
 Comportament:
 - Si **es detecta el dron real** a `192.168.10.1:8889` → mode **DRON REAL**.
-- Si **no respon** en 2 s → arrenca el **simulador** local (procés separat) i connecta a `127.0.0.1` (mode **SIMULADOR**).
-- Es pot forçar la IP passant-la com a argument: `... server.ServerAppKt 127.0.0.1`
+- Si **no respon** després de 3 intents de 2 s → arrenca el **simulador** local (procés separat) i connecta a `127.0.0.1` (mode **SIMULADOR**).
+- Es pot forçar la IP del dron passant-la com a argument, per exemple `"-Dexec.args=192.168.10.1"`. Amb una IP forçada no es fa la detecció ni s'arrenca el simulador.
+- Totes les ordres al dron surten del port local UDP **9000**, perquè el Tello només respon al primer port que li parla.
 
 En arrencar, el servidor genera (si no existeixen) `keystore.p12` i `server.cer` al directori de treball.
 El client necessita `server.cer` per validar el TLS.
@@ -67,10 +78,12 @@ El client necessita `server.cer` per validar el TLS.
 ### 3. Arrencar el client (una altra terminal)
 
 ```bash
-mvn -q -DskipTests exec:java -Dexec.mainClass=client.ClientAppKt
+mvn -q exec:java "-Dexec.mainClass=client.ClientAppKt"
 ```
 
 Arguments opcionals: `host port certificat` (per defecte `localhost 9999 server.cer`).
+Per exemple, des d'un altre ordinador, després de copiar-hi el `server.cer` del servidor:
+`"-Dexec.args=192.168.1.20 9999 server.cer"`.
 
 Exemple de sessió:
 
@@ -110,7 +123,7 @@ Executar tots els tests:
 mvn clean test
 ```
 
-Què cobreixen els tests (`src/test/kotlin/`):
+Són 28 proves. Què cobreixen els tests (`src/test/kotlin/`):
 - `server/BrokerTest`: integració del sistema sencer (clients TLS, cua, dron fals UDP, API HTTP, telemetria, keep-alive/watchdog).
 - `server/CommandValidatorTest`: validació d'ordres.
 - `server/UserStoreTest` / `server/PasswordHasherTest`: registre/autenticació i hash de contrasenyes.
@@ -129,9 +142,11 @@ Què cobreixen els tests (`src/test/kotlin/`):
 ### Prova amb dron real
 
 1. Connecta el PC a la Wi-Fi del Tello.
-2. Tanca l'app oficial del Tello i qualsevol programa que usi els ports UDP 8889/8890.
-3. Arrenca el servidor: ha de mostrar `Mode: DRON REAL (192.168.10.1)`.
-4. (Important) Tanca el servidor amb `Ctrl+C`: el *shutdown hook* fa `broker.stop()` (aterra) abans de tancar recursos.
+2. Tanca l'app oficial del Tello i qualsevol programa que usi els ports UDP 8889, 8890 o 9000.
+3. Si el tallafoc ho pregunta (Windows o macOS), permet que Java rebi connexions. Si no, la telemetria UDP no arriba. A Linux, si hi ha `ufw` actiu: `sudo ufw allow 8890/udp`.
+4. Si el dron ja havia rebut ordres d'un altre programa, reinicia'l: només respon al primer port que li parla.
+5. Arrenca el servidor: ha de mostrar `Mode: DRON REAL (192.168.10.1)`.
+6. (Important) Tanca el servidor amb `Ctrl+C`: el *shutdown hook* fa `broker.stop()` (aterra) abans de tancar recursos.
 
 ## Llista de dependències
 

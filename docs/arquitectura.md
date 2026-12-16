@@ -10,32 +10,32 @@ flowchart LR
     end
 
     subgraph Server["Servidor (procés JVM) - ServerApp"]
-        SA[ServerApp\npunt d'entrada]
-        DD[DronDetector\nUDP probe 2s]
-        TP[TelloSimulatorProcess\nProcessBuilder]
-        B[Broker\norquestrador]
-        CS[ClientSession\n1 per client]
-        TM[TurnManager\ncua FIFO + token]
-        DC[DroneClient\nUDP ordres + Mutex]
-        TR[TelemetryReceiver\nUDP telemetria]
-        API[ApiServer\nHTTP read-only]
-        US[UserStore\nusers.json]
-        TLS[TlsConfig\nkeystore/server.cer]
+        SA["ServerApp<br/>punt d'entrada"]
+        DD["DronDetector<br/>UDP probe 2s"]
+        TP["TelloSimulatorProcess<br/>ProcessBuilder"]
+        B["Broker<br/>orquestrador"]
+        CS["ClientSession<br/>1 per client"]
+        TM["TurnManager<br/>cua FIFO + token"]
+        DC["DroneClient<br/>UDP ordres + Mutex"]
+        TR["TelemetryReceiver<br/>UDP telemetria"]
+        API["ApiServer<br/>HTTP read-only"]
+        US["UserStore<br/>users.json"]
+        TLS["TlsConfig<br/>keystore/server.cer"]
         CH[CommandHistory]
     end
 
     subgraph DroneSide["Dron (real o simulat)"]
-        REAL[Tello real\n192.168.10.1]
-        SIM[TelloSimulator\n(procés separat JVM)\nFakeTelloMain]
+        REAL["Tello real<br/>192.168.10.1"]
+        SIM["TelloSimulator<br/>(procés separat JVM)<br/>FakeTelloMain"]
     end
 
-    C1 <-->|TCP + TLS :9999\nREGISTER/LOGIN/REQUEST/COMMAND| CS
-    C2 <-->|TCP + TLS :9999| CS
+    C1 <-->|"TCP + TLS :9999<br/>REGISTER/LOGIN/REQUEST/COMMAND"| CS
+    C2 <-->|"TCP + TLS :9999"| CS
 
     SA --> DD
-    SA -->|si no hi ha dron| TP
-    TP -->|llança java -cp ... FakeTelloMainKt| SIM
-    SA -->|configura host| B
+    SA -->|"si no hi ha dron"| TP
+    TP -->|"llança java -cp ... FakeTelloMainKt"| SIM
+    SA -->|"configura host"| B
 
     B --> CS
     B --> TM
@@ -46,12 +46,12 @@ flowchart LR
     B --> TLS
     B --> CH
 
-    DC <-->|UDP :8889 ordres/respostes| REAL
-    TR <-->|UDP :8890 telemetria| REAL
-    DC <-->|UDP :8889 ordres/respostes| SIM
-    TR <-->|UDP :8890 telemetria| SIM
+    DC <-->|"UDP :8889 ordres/respostes"| REAL
+    REAL -->|"UDP :8890 telemetria"| TR
+    DC <-->|"UDP :8889 ordres/respostes"| SIM
+    SIM -->|"UDP :8890 telemetria"| TR
 
-    API -.->|HTTP :8080\n/api/v1/queue /history /telemetry| Browser[Consultes HTTP]
+    Browser["Consultes HTTP"] -.->|"HTTP :8080<br/>/api/v1/queue /history /telemetry"| API
 ```
 
 ## Flux d'arrencada i detecció (RA1)
