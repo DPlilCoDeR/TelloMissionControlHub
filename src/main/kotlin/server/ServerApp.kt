@@ -8,6 +8,7 @@ private const val REAL_DRONE_IP = "192.168.10.1"
 private const val SIMULATOR_IP = "127.0.0.1"
 private const val COMMAND_PORT = 8889
 private const val TELEMETRY_PORT = 8890
+private const val LOCAL_COMMAND_PORT = 9000 // sempre el mateix: el Tello només respon a un port
 
 /**
  * Engega el servidor. Si es passa una IP com a argument, s'usa directament.
@@ -15,7 +16,7 @@ private const val TELEMETRY_PORT = 8890
  */
 fun main(args: Array<String>) {
     val manualHost = args.firstOrNull()
-    val simulator = if (manualHost == null && !DronDetector.isDronAvailable(REAL_DRONE_IP, COMMAND_PORT)) {
+    val simulator = if (manualHost == null && !DronDetector.isDronAvailable(REAL_DRONE_IP, COMMAND_PORT, localPort = LOCAL_COMMAND_PORT)) {
         log("No s'ha detectat cap dron real. Arrencant simulador local...")
         TelloSimulatorProcess().also { it.start(COMMAND_PORT, TELEMETRY_PORT) }
     } else {
@@ -23,7 +24,7 @@ fun main(args: Array<String>) {
     }
 
     val droneHost = manualHost ?: if (simulator != null) SIMULATOR_IP else REAL_DRONE_IP
-    val config = BrokerConfig(droneHost = droneHost)
+    val config = BrokerConfig(droneHost = droneHost, localCommandPort = LOCAL_COMMAND_PORT)
 
     try {
         val broker = Broker(config)

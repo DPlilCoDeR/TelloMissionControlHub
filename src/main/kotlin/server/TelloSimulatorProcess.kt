@@ -15,7 +15,9 @@ class TelloSimulatorProcess : Closeable {
 
     fun start(commandPort: Int = 8889, telemetryPort: Int = 8890) {
         val javaBin = File(System.getProperty("java.home"), "bin/java").absolutePath
-        val classPath = System.getProperty("java.class.path")
+        val classPath = listOf(TelloSimulatorProcess::class.java, Unit::class.java)
+            .map { File(it.protectionDomain.codeSource.location.toURI()).absolutePath }
+            .joinToString(File.pathSeparator)
         val cmd = listOf(
             javaBin,
             "-cp", classPath,

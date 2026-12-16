@@ -25,7 +25,7 @@ class Broker(private val config: BrokerConfig) {
     // Cada client ocupa fins a dos fils (llegir i escriure), separats de la resta del servidor.
     private val clientThreads = Dispatchers.IO.limitedParallelism(MAX_CLIENTS * 2)
 
-    private val drone = DroneClient(config.droneHost, config.commandPort)
+    private val drone = DroneClient(config.droneHost, config.commandPort, config.localCommandPort)
     private val telemetry = TelemetryReceiver(config.droneHost, config.telemetryPort)
     private val history = CommandHistory()
     private val users = UserStore(File(config.dataFolder, "users.json"))

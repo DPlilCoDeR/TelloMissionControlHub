@@ -20,10 +20,12 @@ class CommandRejectedException(message: String) : Exception(message)
  * El dron només atén una ordre alhora. El Mutex evita que dues ordres es barregin.
  * El patró està basat en l'exemple del professor: https://github.com/osorcom/DronUDP
  */
-class DroneClient(host: String, private val port: Int) : Closeable {
+class DroneClient(host: String, private val port: Int, localPort: Int = 0) : Closeable {
 
     private val address = InetAddress.getByName(host)
-    private val socket = DatagramSocket()
+
+    // Un únic socket per a tot: el Tello només respon al primer port local que li parla.
+    private val socket = DatagramSocket(localPort)
     private val mutex = Mutex()
 
     /** Cert des que s'intenta enlairar fins que es confirma l'aterratge. */
@@ -66,13 +68,30 @@ class DroneClient(host: String, private val port: Int) : Closeable {
     }
 
     /**
-     * Ordres que no poden esperar ('emergency' i 'stop'). No fan servir el Mutex i surten
-     * per un altre socket, així la resposta no es confon amb la de l'ordre en curs.
+     * Ordres que no poden esperar ('emergency' i 'stop').
+     *
+     * Han de sortir pel MATEIX socket: el Tello ignora qualsevol altre port local.
+     * Si no hi ha cap ordre en curs, s'envia i s'espera la resposta com sempre.
+     * Si n'hi ha una esperant resposta, s'envia igualment sense esperar: la resposta
+     * la recollirà l'ordre en curs i les que arribin tard es descarten a la següent.
      */
     suspend fun executeUrgent(command: String): String {
-        val response = DatagramSocket().use { exchange(it, command) }
-        if (command == "emergency" && response == "ok") isFlying = false
-        return response
+        if (mutex.tryLock()) {
+            try {
+                val response = exchange(socket, command)
+                if (command == "emergency" && response == "ok") isFlying = false
+                return response
+            } finally {
+                mutex.unlock()
+            }
+        }
+        withContext(Dispatchers.IO) {
+            val data = command.toByteArray()
+            socket.send(DatagramPacket(data, data.size, address, port))
+        }
+        lastCommandNanos = System.nanoTime()
+        if (command == "emergency") isFlying = false
+        return "enviat"
     }
 
     private suspend fun checkBattery() {
