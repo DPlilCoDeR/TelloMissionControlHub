@@ -39,6 +39,7 @@ class BrokerTest {
             BrokerConfig(
                 droneHost = "127.0.0.1",
                 commandPort = tello.port,
+                localCommandPort = 0,
                 telemetryPort = 0,
                 tcpPort = 0,
                 httpPort = 0,
