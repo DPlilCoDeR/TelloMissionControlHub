@@ -37,3 +37,8 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Dades locals ###
+users.json
+keystore.p12
+server.cer
